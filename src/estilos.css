@@ -260,6 +260,15 @@ th { font-weight: 600; font-size: .92rem; background: #eadfca; white-space: nowr
 .total-final a { font-size: 1rem; }
 .detalle .fotos-ejemplo { margin-top: .8rem; }
 
+.ciudades { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.2rem; align-items: end; }
+.corto { max-width: 15rem; }
+.calculo { margin: .9rem 0 1.4rem; }
+.calculo .mapa { cursor: grab; margin-bottom: .9rem; }
+.pin.casa span { background: var(--nogal); }
+.cabe { padding: .8rem 1rem; margin-bottom: 1rem; background: #dfe9d3; }
+.cabe.no { background: #f3d9c4; }
+.cabe b { display: block; font-weight: 600; font-size: 1.1rem; }
+
 @media (max-width: 860px) {
   .portada { min-height: 0; }
   .portada-texto { max-width: none; margin: 0; padding: 1rem var(--margen) 0; }

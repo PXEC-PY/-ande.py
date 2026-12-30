@@ -7,7 +7,10 @@ import { nuevoId } from './pedido.js'
 const CLAVE = 'nande-demo-3'
 const inicial = { pedidos: [], config: CONFIG_EJEMPLO }
 const leer = () => {
-  try { return { ...inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') } } catch { return inicial }
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE) || '{}')
+    return { ...inicial, ...g, config: { ...CONFIG_EJEMPLO, ...g.config } } // suma los ajustes nuevos a lo ya guardado
+  } catch { return inicial }
 }
 let estado = leer()
 const oyentes = new Set()

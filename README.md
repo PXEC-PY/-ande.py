@@ -1,6 +1,6 @@
 # Ñande, web de alquiler de pizarras
 
-Desarrollado por PXEC-PY. **Etapa 1: demostración, versión 0.3.** Los pedidos se guardan solo en el navegador donde se hacen.
+Desarrollado por PXEC-PY. **Etapa 1: demostración, versión 0.4.** Los pedidos se guardan solo en el navegador donde se hacen.
 
 ## Abrir
 - Windows: doble clic en `abrir-demo.bat` (necesita Node.js 22 o más nuevo).
@@ -18,6 +18,7 @@ La web del cliente está en la dirección principal; el panel, en `#/panel`.
 | Objetos 3D y su preparación para la web | `render/` y `public/3d/` |
 | Presupuesto; el envío y el retiro los cotiza Ñande | `src/logica/precio.js` |
 | Ticket, estados, mensaje de WhatsApp | `src/logica/pedido.js` |
+| Costo de envío y retiro: vehículo, recorrido y combustible | `src/logica/envio.js` |
 | Ciudad según el punto del mapa | `src/logica/zonas.js` |
 | Guardado de datos (lo único que cambia al conectar la API) | `src/logica/almacen.js` |
 
@@ -29,6 +30,7 @@ Necesita Python con `bpy` (Blender), Pillow y NumPy. Ejemplo:
 - API en PHP y MySQL en cPanel. **El servidor genera el ticket y recalcula el precio.**
 - Ingreso con usuario y contraseña al panel. Hoy el panel está abierto.
 - Fotos de ejemplo guardadas como archivos comprimidos, no en la base.
+- Servicio de rutas propio o con clave en el servidor. La demo usa el servidor público de OSRM, que no es para producción.
 - Protección de los datos personales de los clientes: nombre, celular y dirección.
 
 ## A confirmar con Ñande

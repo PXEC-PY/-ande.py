@@ -4,7 +4,7 @@ import { centroDe } from '../logica/zonas.js'
 
 const icono = L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [30, 38], iconAnchor: [15, 38] })
 
-export default function Mapa({ punto, ciudad, onPunto }) {
+export default function Mapa({ punto, ciudad, onPunto, titulo = 'Tocá el mapa donde hay que entregar.' }) {
   const caja = useRef(null), mapa = useRef(null), marca = useRef(null), avisar = useRef(onPunto)
   avisar.current = onPunto
   const [estado, setEstado] = useState('')
@@ -42,8 +42,8 @@ export default function Mapa({ punto, ciudad, onPunto }) {
   }
   return (
     <div>
-      <div className="mapa-barra"><p>Tocá el mapa donde hay que entregar.</p><button type="button" className="boton claro" onClick={ubicar}>Usar mi ubicación actual</button></div>
-      <div ref={caja} className="mapa" role="application" aria-label="Mapa para marcar el lugar de entrega" />
+      <div className="mapa-barra"><p>{titulo}</p><button type="button" className="boton claro" onClick={ubicar}>Usar mi ubicación actual</button></div>
+      <div ref={caja} className="mapa" role="application" aria-label={titulo} />
       <p className="ayuda" role="status">{estado}</p>
     </div>
   )

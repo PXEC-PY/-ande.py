@@ -4,6 +4,8 @@ import { borrarTodo, cambiarPedido, guardarConfig, useDatos } from '../logica/al
 import { ESTADOS, INCLUIDAS, choques, enlaceWhatsApp, fechaLarga, limpiarId, mensajePresupuesto, nombreVersion, resumen } from '../logica/pedido.js'
 import { gs, totalFinal } from '../logica/precio.js'
 import Escena from '../componentes/Escena.jsx'
+import CalculoEnvio from './CalculoEnvio.jsx'
+import Envios from './Envios.jsx'
 
 const enlaceSeguro = (t) => { try { const u = new URL(t.trim()); return u.protocol === 'https:' ? u.href : '' } catch { return '' } }
 const soloNumero = (t) => { const d = t.replace(/\D/g, ''); return d === '' ? null : Number(d) }
@@ -43,6 +45,8 @@ function Detalle({ p, todos, config, volver }) {
             {p.punto && <a href={`https://www.google.com/maps?q=${p.punto.lat},${p.punto.lng}`} target="_blank" rel="noreferrer">Ver el punto en Google Maps</a>}
           </p>
           {p.ejemplos.length > 0 && <><h3>Fotos de ejemplo</h3><div className="fotos-ejemplo">{p.ejemplos.map((x, i) => <a key={i} href={x.src} download={`${p.id}-ejemplo-${i + 1}.jpg`}><img src={x.src} alt={`Ejemplo ${i + 1}`} />Descargar</a>)}</div></>}
+          <h3>Cálculo del envío</h3>
+          <CalculoEnvio pedido={p} logistica={config.logistica} onUsar={(monto) => { setEnvio(String(monto)); cambiarPedido(p.id, { envio: monto, acordado: soloNumero(acordado) }) }} />
           <h3>Presupuesto</h3>
           <dl className="datos cuentas">{p.presupuesto.lineas.map((l) => <div key={l.id}><dt>{l.nombre}</dt><dd>{gs(l.precio)}</dd></div>)}<div><dt>Subtotal de la web</dt><dd>{gs(p.presupuesto.subtotal)}{!p.presupuesto.completo && ' + lo que falta cotizar'}</dd></div></dl>
           <form className="fila" onSubmit={(ev) => { ev.preventDefault(); cambiarPedido(p.id, { envio: soloNumero(envio), acordado: soloNumero(acordado) }) }}>
@@ -50,7 +54,6 @@ function Detalle({ p, todos, config, volver }) {
             <label className="campo"><span>Envío y retiro (Gs.)</span><input name="envio" inputMode="numeric" value={envio} onChange={(ev) => setEnvio(ev.target.value)} /></label>
             <button className="boton claro">Guardar presupuesto</button>
           </form>
-          <p className="ayuda">Esta pizarra se lleva en {config.transporte[p.pizarraId]}.</p>
           {total !== null && <p className="total-final">Total: {gs(total)} <a href={enlaceWhatsApp(p.telefono, mensajePresupuesto(p))} target="_blank" rel="noreferrer">Enviar presupuesto por WhatsApp</a></p>}
           <h3>Diseños de Canva</h3>
           <p>{p.versiones.length === 0 ? 'Todavía no cargaste la primera presentación.' : hechas >= INCLUIDAS ? 'Ya usó las modificaciones incluidas. Si pide otra, acordá el costo antes.' : `Usó ${hechas} de ${INCLUIDAS} modificaciones.`}</p>
@@ -80,9 +83,8 @@ function Precios({ config }) {
       <p className="nota">Los valores que vienen cargados son de ejemplo. Si dejás un precio vacío, la web muestra "A cotizar".</p>
       <label className="campo"><span>WhatsApp de Ñande que recibe los pedidos</span><input inputMode="tel" value={c.whatsapp} placeholder="595981123456" onChange={(e) => cambiar({ ...c, whatsapp: e.target.value })} /></label>
       <h3>Pizarras</h3>
-      <div className="tabla"><table><thead><tr><th>Pizarra</th><th>Alquiler (Gs.)</th><th>Se lleva en</th></tr></thead><tbody>{PIZARRAS.map((p) => <tr key={p.id}><td>{p.grupo}, {medida(p)}</td>
-        <td>{num(c.precios[p.id], (v) => cambiar({ ...c, precios: { ...c.precios, [p.id]: v } }), `Alquiler de ${p.grupo} ${medida(p)}`)}</td>
-        <td><select aria-label={`Transporte de ${p.grupo} ${medida(p)}`} value={c.transporte[p.id]} onChange={(e) => cambiar({ ...c, transporte: { ...c.transporte, [p.id]: e.target.value } })}><option value="auto">Auto</option><option value="camioncito">Camioncito</option></select></td></tr>)}</tbody></table></div>
+      <div className="tabla"><table><thead><tr><th>Pizarra</th><th>Alquiler (Gs.)</th></tr></thead><tbody>{PIZARRAS.map((p) => <tr key={p.id}><td>{p.grupo}, {medida(p)}</td>
+        <td>{num(c.precios[p.id], (v) => cambiar({ ...c, precios: { ...c.precios, [p.id]: v } }), `Alquiler de ${p.grupo} ${medida(p)}`)}</td></tr>)}</tbody></table></div>
       <h3>Extras</h3>
       <div className="tabla"><table><thead><tr><th>Extra</th><th>Precio (Gs.)</th><th>Mostrar en la web</th></tr></thead><tbody>{Object.entries(EXTRAS).map(([id, x]) => { const poner = (n) => cambiar({ ...c, extras: { ...c.extras, [id]: { ...c.extras[id], ...n } } }); return (
         <tr key={id}><td>{x.nombre}</td><td>{num(c.extras[id].precio, (precio) => poner({ precio }), `Precio de ${x.nombre}`)}</td><td><input type="checkbox" className="casilla" aria-label={`Mostrar ${x.nombre}`} checked={c.extras[id].activo} onChange={(e) => poner({ activo: e.target.checked })} /></td></tr>) })}</tbody></table></div>
@@ -106,9 +108,10 @@ export default function Panel() {
     <div className="panel">
       <header className="panel-cabecera"><img src="./logo-palabra.png" alt="Ñande" /><nav>
         <button aria-current={vista === 'pedidos' ? 'page' : undefined} onClick={() => { setVista('pedidos'); setAbierto(null) }}>Pedidos</button>
-        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios</button><a href="#inicio">Ver la web</a></nav></header>
+        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios</button>
+        <button aria-current={vista === 'envios' ? 'page' : undefined} onClick={() => setVista('envios')}>Envíos</button><a href="#inicio">Ver la web</a></nav></header>
       <main>
-        {vista === 'precios' ? <><h1>Precios</h1><Precios config={config} /></> : p ? <Detalle key={p.id} p={p} todos={pedidos} config={config} volver={() => setAbierto(null)} /> : <>
+        {vista === 'precios' ? <><h1>Precios</h1><Precios config={config} /></> : vista === 'envios' ? <><h1>Envíos</h1><Envios config={config} /></> : p ? <Detalle key={p.id} p={p} todos={pedidos} config={config} volver={() => setAbierto(null)} /> : <>
           <h1>Pedidos</h1>
           <form className="buscador" onSubmit={buscar}>
             <label className="campo ancho"><span>Buscar por ticket, nombre o celular</span><input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ND-7K4Q2M" autoFocus /></label>

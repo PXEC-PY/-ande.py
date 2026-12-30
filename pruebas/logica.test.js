@@ -23,7 +23,7 @@ test('no hay total hasta cotizar envío y retiro', () => {
   assert.equal(totalFinal({ envio: 0, acordado: 150000 }), 150000); assert.equal(gs(1250000), 'Gs. 1.250.000'); assert.equal(gs(null), 'A cotizar')
 })
 test('todo el catálogo tiene configuración', () => {
-  for (const p of PIZARRAS) { assert.ok(p.id in C.precios); assert.ok(p.id in C.transporte) }
+  for (const p of PIZARRAS) { assert.ok(p.id in C.precios) }
   for (const e of Object.keys(EXTRAS)) assert.ok(C.extras[e])
 })
 test('mensajes de WhatsApp', () => {
@@ -57,4 +57,23 @@ test('cada pizarra, flor y cesto tiene su render', async () => {
   const m = JSON.parse(readFileSync('src/datos/medidas3d.json'))
   const piezas = ['fondo', 'alfombra', 'foco', 'globos-a', 'globos-b', 'globos-alto-a', 'globos-alto-b', ...PIZARRAS.map((p) => p.id), ...Object.keys(TEMPORADAS).map((t) => `cesto-${t}`), ...Object.keys(FLORES).flatMap((f) => [`cesto-${f}`, `flor-${f}`])]
   for (const x of piezas) assert.ok(m[x] && existsSync(`public/3d/${x}.webp`), x)
+})
+test('el tamaño decide si va en auto o en camión', async () => {
+  const { entraEnAuto } = await import('../src/logica/envio.js')
+  const van = PIZARRAS.filter((p) => !entraEnAuto(p, C.logistica)).map((p) => p.id)
+  assert.deepEqual(van, ['madera-175', 'gigante-170'])
+  assert.equal(entraEnAuto({ alto: 100, ancho: 160 }, { autoLargo: 160, autoAncho: 100 }), true) // girada también entra
+  assert.equal(entraEnAuto({ alto: 161, ancho: 60 }, { autoLargo: 160, autoAncho: 100 }), false)
+})
+test('envío: dos viajes de ida y vuelta, y el camión gasta el doble', async () => {
+  const { costoEnvio } = await import('../src/logica/envio.js'), l = { ...C.logistica, precioLitro: 7000 }
+  const a = costoEnvio(10, 'auto', l); assert.equal(a.kmTotal, 40); assert.equal(a.litros, 4); assert.equal(a.total, 28000)
+  const c = costoEnvio(10, 'camion', { ...l, alquilerCamion: 50000, manoObra: 20000 }); assert.equal(c.litros, 8); assert.equal(c.total, 56000 + 100000 + 20000)
+  assert.equal(costoEnvio(10, 'auto', { ...l, viajes: 1 }).total, 14000); assert.equal(costoEnvio(1, 'auto', l).total, 3000)
+})
+test('si el servicio de rutas falla, estima la distancia', async () => {
+  const { medirRuta } = await import('../src/logica/envio.js'), antes = globalThis.fetch
+  globalThis.fetch = async () => { throw new Error('sin red') }
+  const r = await medirRuta({ lat: -25.2822, lng: -57.6351 }, { lat: -25.27, lng: -57.4872 }); globalThis.fetch = antes
+  assert.equal(r.porCalle, false); assert.ok(r.km > 18 && r.km < 22)
 })
