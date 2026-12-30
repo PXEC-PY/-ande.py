@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { gs, presupuestar, totalFinal } from '../src/logica/precio.js'
 import { sugerirCiudad, FUERA } from '../src/logica/zonas.js'
 import { CONFIG_EJEMPLO as C } from '../src/datos/ejemplo.js'
-import { EXTRAS, PIZARRAS } from '../src/datos/catalogo.js'
+import { EXTRAS, FLORES, PIZARRAS, TEMPORADAS, temporadaDe } from '../src/datos/catalogo.js'
 import { choques, enlaceWhatsApp, limpiarId, mensajePresupuesto, mensajeWhatsApp, nombreVersion, nuevoId, telefonoPy } from '../src/logica/pedido.js'
 
 const P = { pizarraId: 'colgante-135', extras: {}, globos: [] }
@@ -45,4 +45,16 @@ test('primera presentación más 2 modificaciones', () => {
 test('avisa si la misma pizarra ya está confirmada ese día', () => {
   const a = { id: 'a', pizarraId: 'x', fecha: '2027-01-10', estado: 'nuevo' }
   assert.equal(choques(a, [a, { ...a, id: 'b' }]).length, 0); assert.equal(choques(a, [a, { ...a, id: 'b', estado: 'confirmado' }]).length, 1)
+})
+test('la temporada sale de la fecha, en el hemisferio sur', () => {
+  const casos = { '2026-12-30': 'verano', '2027-02-14': 'verano', '2027-03-20': 'verano', '2027-03-21': 'otono', '2027-06-20': 'otono', '2027-06-21': 'invierno', '2027-09-21': 'primavera', '2027-12-20': 'primavera', '2027-12-21': 'verano' }
+  for (const [f, t] of Object.entries(casos)) assert.equal(temporadaDe(f), t, f)
+  for (const t of Object.keys(TEMPORADAS)) for (const f of C.temporadas[t]) assert.ok(FLORES[f])
+  assert.match(presupuestar({ ...P, extras: { cestos: true }, flor: 'girasol', temporada: 'verano' }, C).lineas[1].nombre, /girasoles/)
+})
+test('cada pizarra, flor y cesto tiene su render', async () => {
+  const { existsSync, readFileSync } = await import('node:fs')
+  const m = JSON.parse(readFileSync('src/datos/medidas3d.json'))
+  const piezas = ['fondo', 'alfombra', 'foco', 'globos-a', 'globos-b', 'globos-alto-a', 'globos-alto-b', ...PIZARRAS.map((p) => p.id), ...Object.keys(TEMPORADAS).map((t) => `cesto-${t}`), ...Object.keys(FLORES).flatMap((f) => [`cesto-${f}`, `flor-${f}`])]
+  for (const x of piezas) assert.ok(m[x] && existsSync(`public/3d/${x}.webp`), x)
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EXTRAS, PIZARRAS, medida, pizarraPorId } from '../datos/catalogo.js'
+import { EXTRAS, FLORES, PIZARRAS, TEMPORADAS, medida, pizarraPorId } from '../datos/catalogo.js'
 import { borrarTodo, cambiarPedido, guardarConfig, useDatos } from '../logica/almacen.js'
 import { ESTADOS, INCLUIDAS, choques, enlaceWhatsApp, fechaLarga, limpiarId, mensajePresupuesto, nombreVersion, resumen } from '../logica/pedido.js'
 import { gs, totalFinal } from '../logica/precio.js'
@@ -35,7 +35,7 @@ function Detalle({ p, todos, config, volver }) {
       {p.estado === 'nuevo' && total === null && <p className="ayuda">Para confirmar el pedido, primero cotizá el envío y el retiro.</p>}
       {p.estado === 'confirmado' && !p.versiones.length && <p className="ayuda">Para aprobar el diseño, primero cargá una versión.</p>}
       <div className="detalle-cuerpo">
-        <div className="detalle-pizarra"><Escena pizarraId={p.pizarraId} texto={p.texto} extras={p.extras} globos={p.globos} /></div>
+        <div className="detalle-pizarra"><Escena pizarraId={p.pizarraId} texto={p.texto} extras={p.extras} globos={p.globos} lugarGlobos={p.lugarGlobos} flor={p.flor} temporada={p.temporada} /></div>
         <div>
           <h3>Lo que pidió</h3>
           <dl className="datos">{resumen(p).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}{p.notas && <div><dt>Notas</dt><dd>{p.notas}</dd></div>}</dl>
@@ -86,7 +86,9 @@ function Precios({ config }) {
       <h3>Extras</h3>
       <div className="tabla"><table><thead><tr><th>Extra</th><th>Precio (Gs.)</th><th>Mostrar en la web</th></tr></thead><tbody>{Object.entries(EXTRAS).map(([id, x]) => { const poner = (n) => cambiar({ ...c, extras: { ...c.extras, [id]: { ...c.extras[id], ...n } } }); return (
         <tr key={id}><td>{x.nombre}</td><td>{num(c.extras[id].precio, (precio) => poner({ precio }), `Precio de ${x.nombre}`)}</td><td><input type="checkbox" className="casilla" aria-label={`Mostrar ${x.nombre}`} checked={c.extras[id].activo} onChange={(e) => poner({ activo: e.target.checked })} /></td></tr>) })}</tbody></table></div>
-      <label className="campo separado"><span>Flores de esta temporada, para mostrar en los cestos</span><input value={c.flores} maxLength="60" placeholder="Se muestra en la web cuando lo completes" onChange={(e) => cambiar({ ...c, flores: e.target.value })} /></label>
+      <h3>Flores de cada temporada</h3>
+      <p className="ayuda">La web muestra las que marques, según la fecha del evento.</p>
+      {Object.entries(TEMPORADAS).map(([t, nombre]) => <fieldset key={t} className="campo"><legend>{nombre[0].toUpperCase() + nombre.slice(1)}</legend><div className="flores-panel">{Object.entries(FLORES).map(([id, n]) => <label key={id} className="tilde"><input type="checkbox" checked={c.temporadas[t].includes(id)} onChange={(e) => cambiar({ ...c, temporadas: { ...c.temporadas, [t]: Object.keys(FLORES).filter((x) => (x === id ? e.target.checked : c.temporadas[t].includes(x))) } })} />{n}</label>)}</div></fieldset>)}
       <div className="acciones"><button className="boton">Guardar cambios</button><button type="button" className="enlace" onClick={() => { if (window.confirm('¿Borrar todos los pedidos de prueba y volver a los valores de ejemplo?')) { borrarTodo(); window.location.reload() } }}>Reiniciar la demo</button></div>
       <p role="status">{aviso}</p>
     </form>
@@ -104,7 +106,7 @@ export default function Panel() {
     <div className="panel">
       <header className="panel-cabecera"><img src="./logo-palabra.png" alt="Ñande" /><nav>
         <button aria-current={vista === 'pedidos' ? 'page' : undefined} onClick={() => { setVista('pedidos'); setAbierto(null) }}>Pedidos</button>
-        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios</button></nav></header>
+        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios</button><a href="#inicio">Ver la web</a></nav></header>
       <main>
         {vista === 'precios' ? <><h1>Precios</h1><Precios config={config} /></> : p ? <Detalle key={p.id} p={p} todos={pedidos} config={config} volver={() => setAbierto(null)} /> : <>
           <h1>Pedidos</h1>

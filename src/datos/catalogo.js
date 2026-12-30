@@ -33,7 +33,7 @@ export const EXTRAS = {
 
 // Colores de ejemplo: falta la lista real de Ñande
 export const GLOBOS = {
-  dorado: { nombre: 'Dorado', hex: '#c9a04a' },
+  dorado: { nombre: 'Dorado', hex: '#c49a4e' },
   blanco: { nombre: 'Blanco', hex: '#f3eee4' },
   beige: { nombre: 'Beige', hex: '#d3b894' },
   marron: { nombre: 'Marrón', hex: '#7b4e31' },
@@ -44,6 +44,24 @@ export const GLOBOS = {
   negro: { nombre: 'Negro', hex: '#2b2825' },
 }
 export const MAX_GLOBOS = 2
+
+export const LUGAR_GLOBOS = { abajo: 'Abajo, al costado', arriba: 'Arriba, sobre el marco' }
+
+// Cada flor tiene su foto (public/3d/flor-*.webp) y su cesto. Qué hay en cada temporada se edita en el panel.
+export const FLORES = {
+  'rosa-rosada': 'Rosas rosadas', margarita: 'Margaritas', lavanda: 'Lavanda',
+  girasol: 'Girasoles', gerbera: 'Gerberas', dalia: 'Dalias',
+  crisantemo: 'Crisantemos', 'rosa-te': 'Rosas té', trigo: 'Espigas de trigo',
+  'rosa-blanca': 'Rosas blancas', clavel: 'Claveles', eucalipto: 'Eucalipto',
+}
+export const TEMPORADAS = { primavera: 'primavera', verano: 'verano', otono: 'otoño', invierno: 'invierno' }
+/** Temporada en Paraguay para una fecha AAAA-MM-DD. */
+export function temporadaDe(iso) {
+  const md = iso.slice(5)
+  if (md >= '12-21' || md < '03-21') return 'verano'
+  if (md < '06-21') return 'otono'
+  return md < '09-21' ? 'invierno' : 'primavera'
+}
 
 export const ACCESOS = {
   facil: 'Fácil, planta baja o entrada',

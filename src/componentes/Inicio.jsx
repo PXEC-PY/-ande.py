@@ -29,12 +29,12 @@ function Portada() {
   }, [])
   return (
     <header className="portada" id="inicio" data-noche={luces}>
-      <nav><a href="#inicio" className="marca"><img src="./logo-palabra.png" alt="Ñande" /></a><a href="#modelos">Precios</a><a href="#trabajos">Trabajos</a></nav>
-      <div className="portada-escena"><Escena pizarraId="madera-150" texto={'Bienvenidos\na la\nfiesta'} escribir extras={{ alfombra: paso > 0, cestos: paso > 1, globos: paso > 2, luces }} globos={['dorado', 'blanco']} /></div>
+      <nav><a href="#inicio" className="marca"><img src="./logo-palabra.png" alt="Ñande" /></a><a href="#trabajos">Trabajos</a><a href="#modelos">Precios</a></nav>
+      <div className="portada-escena"><Escena pizarraId="madera-150" texto={'Bienvenidos\na la\nfiesta'} escribir extras={{ alfombra: paso > 0, cestos: paso > 1, globos: paso > 2, luces }} globos={['dorado', 'blanco']} temporada="primavera" /></div>
       <div className="portada-texto">
         <h1>Arte y calidez para tus eventos</h1>
         <p>Pizarras pintadas a mano para alquilar. Elegí la tuya, sumale luces, flores o globos y pedí tu presupuesto.</p>
-        <div className="acciones"><a className="boton grande" href="#modelos">Ver modelos y precios</a>
+        <div className="acciones"><a className="boton grande" href="#pedido">Armar mi pizarra</a>
           <button className="llave" role="switch" aria-checked={luces} onClick={() => setLuces(!luces)}><i aria-hidden="true" />{luces ? 'Apagar las luces' : 'Prender las luces'}</button></div>
       </div>
     </header>
@@ -66,19 +66,19 @@ export default function Inicio() {
     <>
       <Portada />
       <main>
-        <Modelos elegida={pizarraId} onElegir={(id) => { setPizarraId(id); setPedido(null); irAlPedido() }} />
-        {pedido ? <Ticket pedido={pedido} onOtro={() => { setPedido(null); irAlPedido() }} /> : <Pedido pizarraId={pizarraId} onPizarra={setPizarraId} onListo={setPedido} />}
-        <Como />
-
         <section className="trabajos" id="trabajos"><h2>Pizarras que ya hicimos</h2>
           <div className="fotos">{FOTOS.map(([a, t, alt], i) => <button key={a} onClick={() => { setFoto(i); visor.current.showModal() }} aria-label={`Ampliar: ${t}`}><img src={`./fotos/${a}.jpg`} alt={alt} loading="lazy" /><span>{t}</span></button>)}</div>
         </section>
+        {pedido ? <Ticket pedido={pedido} onOtro={() => { setPedido(null); irAlPedido() }} /> : <Pedido pizarraId={pizarraId} onPizarra={setPizarraId} onListo={setPedido} />}
+        <Modelos elegida={pizarraId} onElegir={(id) => { setPizarraId(id); setPedido(null); irAlPedido() }} />
+        <Como />
+
       </main>
       <dialog ref={visor} className="visor" aria-label="Foto ampliada" onClick={(e) => e.target === visor.current && visor.current.close()} onKeyDown={(e) => { if (e.key === 'ArrowLeft') mover(-1); if (e.key === 'ArrowRight') mover(1) }}>
         <img src={`./fotos/${FOTOS[foto][0]}.jpg`} alt={FOTOS[foto][2]} />
         <div><button className="boton claro" onClick={() => mover(-1)}>Anterior</button><span>{FOTOS[foto][1]}</span><button className="boton claro" onClick={() => mover(1)}>Siguiente</button><button className="boton claro" onClick={() => visor.current.close()}>Cerrar</button></div>
       </dialog>
-      <footer><img src="./logo.png" alt="Ñande, el arte de lo nuestro" /><a href="https://www.instagram.com/nande_py_/" target="_blank" rel="noreferrer">@nande_py_ en Instagram</a></footer>
+      <footer><img src="./logo.png" alt="Ñande, el arte de lo nuestro" /><a href="https://www.instagram.com/nande_py_/" target="_blank" rel="noreferrer">@nande_py_ en Instagram</a><p className="prueba">Versión de prueba con precios de muestra. <a href="#/panel">Panel de Ñande</a></p></footer>
     </>
   )
 }

@@ -12,10 +12,6 @@ export default function App() {
   }, [])
   return (
     <>
-      <div className="demo">
-        Demostración: los precios y colores son de ejemplo.{' '}
-        {panel ? <a href="#inicio">Ver la web</a> : <a href="#/panel">Ver el panel de Ñande</a>}
-      </div>
       {panel ? <Panel /> : <Inicio />}
     </>
   )

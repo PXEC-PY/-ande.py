@@ -19,5 +19,11 @@ export const CONFIG_EJEMPLO = {
     luces: { precio: 40000, activo: true },
     globos: { precio: 60000, activo: true },
   },
-  flores: '', // qué flores hay esta temporada; si está vacío no se muestra
+  // Qué flores se ofrecen en cada temporada: falta la lista real de Ñande
+  temporadas: {
+    primavera: ['rosa-rosada', 'margarita', 'lavanda'],
+    verano: ['girasol', 'gerbera', 'dalia'],
+    otono: ['crisantemo', 'rosa-te', 'trigo'],
+    invierno: ['rosa-blanca', 'clavel', 'eucalipto'],
+  },
 }

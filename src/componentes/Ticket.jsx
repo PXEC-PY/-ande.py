@@ -11,7 +11,7 @@ export default function Ticket({ pedido: p, onOtro }) {
   return (
     <section className="ticket-zona" id="ticket">
       <div className="ticket">
-        <div className="ticket-escena"><Escena pizarraId={p.pizarraId} texto={p.texto} extras={p.extras} globos={p.globos} /></div>
+        <div className="ticket-escena"><Escena pizarraId={p.pizarraId} texto={p.texto} extras={p.extras} globos={p.globos} lugarGlobos={p.lugarGlobos} flor={p.flor} temporada={p.temporada} /></div>
         <div className="ticket-datos">
           <h2 ref={titulo} tabIndex={-1}>Tu pedido ya tiene ticket</h2>
           <p className="ticket-id">{p.id}</p>

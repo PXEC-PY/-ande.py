@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { CONFIG_EJEMPLO } from '../datos/ejemplo.js'
 import { nuevoId } from './pedido.js'
 
-const CLAVE = 'nande-demo-2'
+const CLAVE = 'nande-demo-3'
 const inicial = { pedidos: [], config: CONFIG_EJEMPLO }
 const leer = () => {
   try { return { ...inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') } } catch { return inicial }
