@@ -1,62 +1,48 @@
 import { useMemo, useRef, useState } from 'react'
-import { COLORES, DECORACIONES, LETRAS, OCASIONES, PIZARRAS, medida } from '../datos/catalogo.js'
-import { calcular, gs } from '../logica/precio.js'
+import { ACCESOS, EXTRAS, GLOBOS, MAX_GLOBOS, OCASIONES, PIZARRAS, medida } from '../datos/catalogo.js'
+import { gs, presupuestar } from '../logica/precio.js'
 import { crearPedido, useDatos } from '../logica/almacen.js'
 import { CIUDADES, FUERA, sugerirCiudad } from '../logica/zonas.js'
 import { enlaceWhatsApp, mensajeWhatsApp, telefonoPy } from '../logica/pedido.js'
-import { procesarLogo } from '../logica/logo.js'
-import Pizarra from './Pizarra.jsx'
+import { MAX_FOTOS, comprimirFoto } from '../logica/imagen.js'
+import Escena from './Escena.jsx'
 import Mapa from './Mapa.jsx'
+import Monto from './Monto.jsx'
 
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 const VACIO = {
-  fecha: '', fechaEstimada: false, ocasion: 'cumple', pizarraId: 'madera-150', arriba: OCASIONES.cumple.arriba, principal: '', abajo: '',
-  letra: 'tiza', colorLetra: 'blanco', decoracion: 'flores', colorDeco: 'dorado', logo: null, colorLogo: 'blanco',
-  punto: null, ciudad: '', direccion: '', nombre: '', telefono: '', notas: '',
-}
-const grupos = [...new Set(PIZARRAS.map((p) => p.grupo))]
-
-function Colores({ nombre, titulo, valor, onChange, original }) {
-  return (
-    <fieldset className="campo"><legend>{titulo}</legend>
-      <div className="colores">
-        {original && <label className="opcion chica"><input type="radio" name={nombre} checked={valor === 'original'} onChange={() => onChange('original')} /><span>Colores originales</span></label>}
-        {Object.entries(COLORES).map(([id, c]) => (
-          <label key={id} className="color" title={c.nombre}><input type="radio" name={nombre} checked={valor === id} onChange={() => onChange(id)} aria-label={c.nombre} /><span style={{ background: c.hex }} /></label>
-        ))}
-        <span className="color-nombre">{COLORES[valor]?.nombre}</span>
-      </div>
-    </fieldset>
-  )
+  ocasion: 'cumple', texto: '', extras: {}, globos: ['beige', 'blanco'], ejemplos: [], fecha: '', fechaEstimada: false, hora: '',
+  punto: null, ciudad: '', direccion: '', acceso: 'facil', nombre: '', telefono: '', notas: '',
 }
 const Error = ({ id, children }) => (children ? <p className="error" id={id}>{children}</p> : null)
 
-export default function Pedido({ onListo }) {
+export default function Pedido({ pizarraId, onPizarra, onListo }) {
   const { config } = useDatos()
-  const [f, setF] = useState(VACIO)
-  const [errores, setErrores] = useState({})
-  const [errorLogo, setErrorLogo] = useState('')
-  const [falla, setFalla] = useState('')
+  const [d, setD] = useState(VACIO)
+  const [errores, setErrores] = useState({}), [errorFoto, setErrorFoto] = useState(''), [falla, setFalla] = useState('')
   const form = useRef(null)
-  const poner = (c) => { setF((a) => ({ ...a, ...c })); setErrores((e) => { const n = { ...e }; for (const k in c) delete n[k]; return n }) }
-  const precio = useMemo(() => calcular(f, config), [f.pizarraId, f.ciudad, config]) // eslint-disable-line
-  const oc = OCASIONES[f.ocasion]
-  const previa = { ...f, principal: f.principal.trim() || oc.ejemplo, esEjemplo: !f.principal.trim() }
+  const f = { ...d, pizarraId }
+  const poner = (c) => { setD((a) => ({ ...a, ...c })); setErrores((e) => { const n = { ...e }; for (const k in c) delete n[k]; return n }) }
+  const pre = useMemo(() => presupuestar({ pizarraId, extras: d.extras, globos: d.globos }, config), [pizarraId, d.extras, d.globos, config])
+  const activos = Object.fromEntries(Object.keys(EXTRAS).map((k) => [k, !!d.extras[k] && config.extras[k].activo]))
 
-  const elegirOcasion = (id) => poner({ ocasion: id, ...(f.arriba === oc.arriba ? { arriba: OCASIONES[id].arriba } : {}) })
-  const subirLogo = async (e) => {
-    const a = e.target.files[0]; e.target.value = ''
-    if (!a) return
-    setErrorLogo('')
-    try { poner({ logo: await procesarLogo(a) }) } catch (x) { setErrorLogo(x.message) }
+  const elegirGlobo = (id) => poner({ globos: d.globos.includes(id) ? d.globos.filter((g) => g !== id) : [...d.globos, id].slice(0, MAX_GLOBOS) })
+  const subirFotos = async (e) => {
+    const archivos = [...e.target.files]; e.target.value = ''; setErrorFoto('')
+    const lugar = MAX_FOTOS - d.ejemplos.length
+    try {
+      const nuevas = await Promise.all(archivos.slice(0, lugar).map(comprimirFoto))
+      setD((a) => ({ ...a, ejemplos: [...a.ejemplos, ...nuevas].slice(0, MAX_FOTOS) }))
+      if (archivos.length > lugar) setErrorFoto(`Se pueden subir hasta ${MAX_FOTOS} fotos. Quedaron las primeras.`)
+    } catch (x) { setErrorFoto(x.message) }
   }
-
   const enviar = (e) => {
     e.preventDefault(); setFalla('')
     const n = {}
+    if (!f.texto.trim()) n.texto = 'Escribí qué querés que diga la pizarra.'
+    if (activos.globos && !f.globos.length) n.globos = 'Elegí al menos un color de globos.'
     if (!f.fecha) n.fecha = 'Elegí la fecha del evento.'
     else if (f.fecha < hoy()) n.fecha = 'Esa fecha ya pasó. Elegí una desde hoy.'
-    if (!f.principal.trim()) n.principal = 'Escribí el texto principal de la pizarra.'
     if (!f.ciudad) n.ciudad = 'Marcá el lugar en el mapa o elegí la ciudad.'
     if (!f.direccion.trim()) n.direccion = 'Escribí la dirección o el nombre del salón.'
     if (!f.nombre.trim()) n.nombre = 'Escribí tu nombre.'
@@ -64,8 +50,8 @@ export default function Pedido({ onListo }) {
     setErrores(n)
     const primero = Object.keys(n)[0]
     if (primero) { form.current.querySelector(`[name="${primero}"]`)?.focus(); return }
-    const datos = { ...f, telefono: telefonoPy(f.telefono), precio }
-    for (const k of ['arriba', 'principal', 'abajo', 'direccion', 'nombre', 'notas']) datos[k] = datos[k].trim()
+    const datos = { ...f, extras: activos, globos: activos.globos ? f.globos : [], telefono: telefonoPy(f.telefono), presupuesto: pre }
+    for (const k of ['texto', 'direccion', 'nombre', 'notas']) datos[k] = datos[k].trim()
     try {
       const pedido = crearPedido(datos)
       window.open(enlaceWhatsApp(config.whatsapp, mensajeWhatsApp(pedido)), '_blank', 'noopener')
@@ -76,87 +62,82 @@ export default function Pedido({ onListo }) {
 
   return (
     <form className="pedido" id="pedido" ref={form} onSubmit={enviar} noValidate>
-      <div className="pared">
-        <div className="pared-fija">
-          <Pizarra p={previa} />
-          <dl className="cuenta" aria-live="polite">
-            <div><dt>Alquiler <small>(ejemplo)</small></dt><dd>{gs(precio.alquiler)}</dd></div>
-            <div><dt>Envío{precio.zona && `, ${precio.zona.toLowerCase()} en ${precio.transporte}`} <small>(ejemplo)</small></dt><dd>{f.ciudad ? gs(precio.envio) : 'Falta la ubicación'}</dd></div>
-            <div className="total"><dt>Total estimado</dt><dd>{f.ciudad ? gs(precio.total) : gs(precio.alquiler) + ' + envío'}</dd></div>
-          </dl>
+      <div className="rincon"><div className="rincon-fijo">
+        <Escena pizarraId={pizarraId} texto={f.texto.trim() ? f.texto : OCASIONES[f.ocasion].ejemplo} tenue={!f.texto.trim()} extras={activos} globos={f.globos} cotas />
+        <div className="papel" aria-label="Presupuesto">
+          <ul>{pre.lineas.map((l) => <li key={l.id}><span>{l.nombre}</span><span>{gs(l.precio)}</span></li>)}
+            <li className="aparte"><span>Envío y retiro</span><span>Lo cotiza Ñande</span></li></ul>
+          <p className="suma"><span>Subtotal</span><span aria-hidden="true"><Monto valor={pre.subtotal} />{!pre.completo && ' +'}</span><span className="oculto" aria-live="polite">{gs(pre.subtotal)}</span></p>
         </div>
-      </div>
+      </div></div>
 
       <div className="pasos">
-        <h2>Armá tu pizarra</h2>
-        <p className="intro">Es una vista aproximada. Después Ñande prepara el diseño final y te lo presenta.</p>
+        <h2>Armá la tuya</h2>
+        <p className="intro">Elegí la pizarra, sumale lo que quieras y escribí el texto. Del diseño se encarga Ñande.</p>
+
+        <section><h3>¿Qué pizarra querés?</h3>
+          <label className="campo"><span>Modelo y tamaño</span><select name="pizarraId" value={pizarraId} onChange={(e) => onPizarra(e.target.value)}>{PIZARRAS.map((p) => <option key={p.id} value={p.id}>{p.grupo}, {medida(p)}, {gs(config.precios[p.id])}</option>)}</select></label>
+          <p className="ayuda"><a href="#modelos">Ver todos los modelos</a></p>
+        </section>
+
+        <section><h3>¿Qué festejan y qué va a decir?</h3>
+          <fieldset className="campo"><legend>Ocasión</legend><div className="opciones">
+            {Object.entries(OCASIONES).map(([id, o]) => <label key={id} className="opcion"><input type="radio" name="ocasion" checked={f.ocasion === id} onChange={() => poner({ ocasion: id })} /><span>{o.nombre}</span></label>)}
+          </div></fieldset>
+          <label className="campo"><span>Texto de la pizarra</span><textarea rows="4" maxLength="140" placeholder={OCASIONES[f.ocasion].ejemplo} {...campo('texto')} /><Error id="e-texto">{errores.texto}</Error></label>
+          <p className="ayuda">Lo que ves en la pizarra es una idea. Ñande hace el diseño y te lo presenta antes de pintarlo.</p>
+        </section>
+
+        <section><h3>¿Le sumamos algo?</h3>
+          <div className="extras">{Object.entries(EXTRAS).filter(([id]) => config.extras[id].activo).map(([id, x]) => (
+            <label key={id} className="extra"><input type="checkbox" name={`extra-${id}`} checked={!!d.extras[id]} onChange={(e) => poner({ extras: { ...d.extras, [id]: e.target.checked } })} />
+              <span><b>{x.nombre}</b><small>{id === 'cestos' && config.flores ? `Esta temporada: ${config.flores}.` : x.detalle}</small><i>{gs(config.extras[id].precio)}</i></span></label>))}</div>
+          {activos.globos && <fieldset className="campo colores-globos"><legend>Colores de los globos, hasta {MAX_GLOBOS}</legend>
+            <div className="colores">{Object.entries(GLOBOS).map(([id, c]) => { const si = d.globos.includes(id); return (
+              <label key={id} className="color"><input type="checkbox" name="globos" checked={si} disabled={!si && d.globos.length >= MAX_GLOBOS} onChange={() => elegirGlobo(id)} /><span style={{ '--c': c.hex }} /><small>{c.nombre}</small></label>) })}</div>
+            {d.globos.length >= MAX_GLOBOS && <p className="ayuda">Para cambiar un color, primero sacá uno de los elegidos.</p>}
+            <Error>{errores.globos}</Error></fieldset>}
+        </section>
+
+        <section><h3>¿Tenés una foto de ejemplo?</h3>
+          <p className="ayuda antes">Es opcional. Sirve para entender tu gusto, no para copiarla igual. También podés subir un logo.</p>
+          <div className="fotos-ejemplo">
+            {d.ejemplos.map((x, i) => <figure key={i}><img src={x.src} alt={`Ejemplo ${i + 1}: ${x.nombre}`} /><button type="button" className="enlace" aria-label={`Quitar ejemplo ${i + 1}`} onClick={() => poner({ ejemplos: d.ejemplos.filter((_, n) => n !== i) })}>Quitar</button></figure>)}
+            {d.ejemplos.length < MAX_FOTOS && <label className="subir">Subir fotos<small>Hasta {MAX_FOTOS}</small><input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={subirFotos} /></label>}
+          </div><Error>{errorFoto}</Error>
+        </section>
 
         <section><h3>¿Cuándo es el evento?</h3>
           <div className="fila">
             <label className="campo"><span>Fecha</span><input type="date" min={hoy()} {...campo('fecha')} /><Error id="e-fecha">{errores.fecha}</Error></label>
-            <label className="tilde"><input type="checkbox" checked={f.fechaEstimada} onChange={(e) => poner({ fechaEstimada: e.target.checked })} />Todavía es una fecha estimada</label>
+            <label className="campo"><span>Hora en que tiene que estar lista, opcional</span><input type="time" {...campo('hora')} /></label>
           </div>
-          <fieldset className="campo"><legend>Ocasión</legend><div className="opciones">
-            {Object.entries(OCASIONES).map(([id, o]) => <label key={id} className="opcion"><input type="radio" name="ocasion" checked={f.ocasion === id} onChange={() => elegirOcasion(id)} /><span>{o.nombre}</span></label>)}
-          </div></fieldset>
+          <label className="tilde"><input type="checkbox" checked={f.fechaEstimada} onChange={(e) => poner({ fechaEstimada: e.target.checked })} />Todavía es una fecha estimada</label>
         </section>
 
-        <section><h3>¿Qué pizarra querés?</h3>
-          {grupos.map((g) => <fieldset key={g} className="campo"><legend>{g}</legend><div className="opciones medidas">
-            {PIZARRAS.filter((p) => p.grupo === g).map((p) => (
-              <label key={p.id} className="opcion medida"><input type="radio" name="pizarraId" checked={f.pizarraId === p.id} onChange={() => poner({ pizarraId: p.id })} />
-                <span><i style={{ width: p.ancho / 5, height: p.alto / 5 }} className={p.marco} aria-hidden="true" /><b>{medida(p)}</b>{gs(config.precios[p.id])}</span></label>
-            ))}
-          </div></fieldset>)}
-        </section>
-
-        <section><h3>¿Qué va a decir?</h3>
-          <label className="campo"><span>Frase de arriba, opcional</span><input maxLength="40" {...campo('arriba')} /></label>
-          <label className="campo"><span>Texto principal</span><input maxLength="50" placeholder={`Ej.: ${oc.ejemplo}`} {...campo('principal')} /><Error id="e-principal">{errores.principal}</Error></label>
-          <label className="campo"><span>Frase de abajo, opcional</span><input maxLength="50" placeholder={`Ej.: ${oc.abajo}`} {...campo('abajo')} /></label>
-          <fieldset className="campo"><legend>Tipo de letra</legend><div className="opciones letras">
-            {Object.entries(LETRAS).map(([id, l]) => <label key={id} className="opcion"><input type="radio" name="letra" checked={f.letra === id} onChange={() => poner({ letra: id })} /><span style={{ fontFamily: `"${l.principal}"`, fontWeight: l.peso }}>{l.nombre}</span></label>)}
-          </div></fieldset>
-          <Colores nombre="colorLetra" titulo="Color de la letra" valor={f.colorLetra} onChange={(c) => poner({ colorLetra: c })} />
-        </section>
-
-        <section><h3>¿Con decoración?</h3>
-          <fieldset className="campo"><legend>Dibujo</legend><div className="opciones">
-            {Object.entries(DECORACIONES).map(([id, n]) => <label key={id} className="opcion"><input type="radio" name="decoracion" checked={f.decoracion === id} onChange={() => poner({ decoracion: id })} /><span>{n}</span></label>)}
-          </div></fieldset>
-          <Colores nombre="colorDeco" titulo="Color del dibujo y las frases" valor={f.colorDeco} onChange={(c) => poner({ colorDeco: c })} />
-        </section>
-
-        <section><h3>¿Querés agregar un logo?</h3>
-          <div className="fila logo-fila">
-            <label className="boton claro subir">{f.logo ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={subirLogo} /></label>
-            {f.logo ? <><span className="archivo">{f.logo.nombre}</span><button type="button" className="enlace" onClick={() => poner({ logo: null })}>Quitar</button></> : <span className="ayuda">Es opcional. PNG, JPG o WEBP.</span>}
-          </div>
-          <Error>{errorLogo}</Error>
-          {f.logo && <Colores nombre="colorLogo" titulo="Color del logo" valor={f.colorLogo} original onChange={(c) => poner({ colorLogo: c })} />}
-        </section>
-
-        <section><h3>¿Dónde la entregamos?</h3>
+        <section><h3>¿Dónde la llevamos?</h3>
           <Mapa punto={f.punto} ciudad={f.ciudad} onPunto={(punto) => poner({ punto, ciudad: sugerirCiudad(punto) })} />
           <div className="fila">
             <label className="campo"><span>Ciudad</span><select {...campo('ciudad')}><option value="" disabled>Elegí la ciudad</option>{CIUDADES.map((c) => <option key={c}>{c}</option>)}<option>{FUERA}</option></select><Error id="e-ciudad">{errores.ciudad}</Error></label>
             <label className="campo ancho"><span>Dirección o salón, con una referencia</span><input maxLength="120" autoComplete="street-address" {...campo('direccion')} /><Error id="e-direccion">{errores.direccion}</Error></label>
           </div>
-          {f.punto && f.ciudad && <p className="ayuda">La ciudad se calcula según el punto que marcaste. Si no es correcta, cambiala.</p>}
-          {f.ciudad && precio.envio === null && <p className="nota">Para este lugar y tamaño, Ñande te cotiza el envío por WhatsApp.</p>}
+          <fieldset className="campo"><legend>¿Cómo es llegar hasta el lugar?</legend><div className="opciones">
+            {Object.entries(ACCESOS).map(([id, n]) => <label key={id} className="opcion"><input type="radio" name="acceso" checked={f.acceso === id} onChange={() => poner({ acceso: id })} /><span>{n}</span></label>)}
+          </div></fieldset>
+          <p className="ayuda">Con esto Ñande cotiza el envío y el retiro.</p>
         </section>
 
-        <section><h3>¿A quién contactamos?</h3>
+        <section><h3>¿A quién le pasamos el presupuesto?</h3>
           <div className="fila">
             <label className="campo ancho"><span>Nombre</span><input maxLength="60" autoComplete="name" {...campo('nombre')} /><Error id="e-nombre">{errores.nombre}</Error></label>
             <label className="campo"><span>WhatsApp</span><input type="tel" maxLength="20" autoComplete="tel" placeholder="0981 123 456" {...campo('telefono')} /><Error id="e-telefono">{errores.telefono}</Error></label>
           </div>
-          <label className="campo"><span>Algo más que tengamos que saber, opcional</span><textarea rows="3" maxLength="400" {...campo('notas')} /></label>
+          <label className="campo"><span>Algo más que tengamos que saber, opcional</span><textarea rows="2" maxLength="400" {...campo('notas')} /></label>
         </section>
 
         <button className="boton grande">Crear ticket y abrir WhatsApp</button>
         <Error>{falla}</Error>
-        <p className="ayuda">El total es estimado. Ñande lo confirma con vos antes de reservar la fecha.</p>
+        <p className="ayuda">Todavía no pagás ni reservás nada. Ñande te confirma la fecha y el total.</p>
       </div>
     </form>
   )

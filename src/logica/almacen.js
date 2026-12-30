@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { CONFIG_EJEMPLO } from '../datos/ejemplo.js'
 import { nuevoId } from './pedido.js'
 
-const CLAVE = 'nande-demo-1'
+const CLAVE = 'nande-demo-2'
 const inicial = { pedidos: [], config: CONFIG_EJEMPLO }
 const leer = () => {
   try { return { ...inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') } } catch { return inicial }
@@ -27,7 +27,7 @@ export const useDatos = () => useSyncExternalStore((f) => { oyentes.add(f); retu
 
 export function crearPedido(datos) {
   const id = nuevoId((x) => estado.pedidos.some((p) => p.id === x))
-  const pedido = { ...datos, id, estado: 'nuevo', creado: new Date().toISOString(), versiones: [], precioFinal: null }
+  const pedido = { ...datos, id, estado: 'nuevo', creado: new Date().toISOString(), versiones: [], envio: null, acordado: datos.presupuesto.completo ? datos.presupuesto.subtotal : null }
   guardar({ ...estado, pedidos: [pedido, ...estado.pedidos] })
   return pedido
 }

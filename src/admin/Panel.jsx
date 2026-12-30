@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { PIZARRAS, medida, pizarraPorId } from '../datos/catalogo.js'
+import { EXTRAS, PIZARRAS, medida, pizarraPorId } from '../datos/catalogo.js'
 import { borrarTodo, cambiarPedido, guardarConfig, useDatos } from '../logica/almacen.js'
-import { ESTADOS, INCLUIDAS, choques, enlaceWhatsApp, fechaLarga, limpiarId, nombreVersion, resumen } from '../logica/pedido.js'
-import { gs } from '../logica/precio.js'
-import Pizarra from '../componentes/Pizarra.jsx'
+import { ESTADOS, INCLUIDAS, choques, enlaceWhatsApp, fechaLarga, limpiarId, mensajePresupuesto, nombreVersion, resumen } from '../logica/pedido.js'
+import { gs, totalFinal } from '../logica/precio.js'
+import Escena from '../componentes/Escena.jsx'
 
 const enlaceSeguro = (t) => { try { const u = new URL(t.trim()); return u.protocol === 'https:' ? u.href : '' } catch { return '' } }
 const soloNumero = (t) => { const d = t.replace(/\D/g, ''); return d === '' ? null : Number(d) }
 
-function Detalle({ p, todos, volver }) {
+function Detalle({ p, todos, config, volver }) {
   const [enlace, setEnlace] = useState(''), [error, setError] = useState('')
-  const [final, setFinal] = useState(String(p.precioFinal ?? p.precio.total ?? ''))
+  const [envio, setEnvio] = useState(String(p.envio ?? '')), [acordado, setAcordado] = useState(String(p.acordado ?? ''))
+  const total = totalFinal(p)
   const e = ESTADOS[p.estado], otros = choques(p, todos), abierto = !['cerrado', 'cancelado'].includes(p.estado)
   const hechas = Math.max(0, p.versiones.length - 1)
   const agregar = (ev) => {
@@ -28,28 +29,31 @@ function Detalle({ p, todos, volver }) {
       {otros.length > 0 && abierto && <p className="nota">Esta misma pizarra ya está tomada para ese día en {otros.map((o) => o.id).join(', ')}. Revisá si tenés otra unidad.</p>}
       <div className="acciones">
         <a className="boton" href={enlaceWhatsApp(p.telefono, saludo)} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>
-        {e.sigue && <button className="boton claro" disabled={p.estado === 'confirmado' && !p.versiones.length} onClick={() => cambiarPedido(p.id, { estado: e.sigue })}>{e.accion}</button>}
+        {e.sigue && <button className="boton claro" disabled={(p.estado === 'nuevo' && total === null) || (p.estado === 'confirmado' && !p.versiones.length)} onClick={() => cambiarPedido(p.id, { estado: e.sigue })}>{e.accion}</button>}
         {abierto && <button className="enlace" onClick={() => window.confirm(`¿Cancelar el pedido ${p.id}?`) && cambiarPedido(p.id, { estado: 'cancelado' })}>Cancelar pedido</button>}
       </div>
+      {p.estado === 'nuevo' && total === null && <p className="ayuda">Para confirmar el pedido, primero cotizá el envío y el retiro.</p>}
       {p.estado === 'confirmado' && !p.versiones.length && <p className="ayuda">Para aprobar el diseño, primero cargá una versión.</p>}
       <div className="detalle-cuerpo">
-        <div className="detalle-pizarra"><Pizarra p={p} /></div>
+        <div className="detalle-pizarra"><Escena pizarraId={p.pizarraId} texto={p.texto} extras={p.extras} globos={p.globos} /></div>
         <div>
           <h3>Lo que pidió</h3>
           <dl className="datos">{resumen(p).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}{p.notas && <div><dt>Notas</dt><dd>{p.notas}</dd></div>}</dl>
           <p className="enlaces">
             {p.punto && <a href={`https://www.google.com/maps?q=${p.punto.lat},${p.punto.lng}`} target="_blank" rel="noreferrer">Ver el punto en Google Maps</a>}
-            {p.logo && <a href={p.logo.original} download={`logo-${p.id}.webp`}>Descargar el logo</a>}
           </p>
-          <h3>Precio</h3>
-          <dl className="datos"><div><dt>Alquiler</dt><dd>{gs(p.precio.alquiler)}</dd></div><div><dt>Envío en {p.precio.transporte}</dt><dd>{gs(p.precio.envio)}</dd></div><div><dt>Total estimado</dt><dd>{gs(p.precio.total)}</dd></div></dl>
-          <form className="fila" onSubmit={(ev) => { ev.preventDefault(); cambiarPedido(p.id, { precioFinal: soloNumero(final) }) }}>
-            <label className="campo"><span>Precio final acordado (Gs.)</span><input inputMode="numeric" value={final} onChange={(ev) => setFinal(ev.target.value)} /></label>
-            <button className="boton claro">Guardar precio</button>
+          {p.ejemplos.length > 0 && <><h3>Fotos de ejemplo</h3><div className="fotos-ejemplo">{p.ejemplos.map((x, i) => <a key={i} href={x.src} download={`${p.id}-ejemplo-${i + 1}.jpg`}><img src={x.src} alt={`Ejemplo ${i + 1}`} />Descargar</a>)}</div></>}
+          <h3>Presupuesto</h3>
+          <dl className="datos cuentas">{p.presupuesto.lineas.map((l) => <div key={l.id}><dt>{l.nombre}</dt><dd>{gs(l.precio)}</dd></div>)}<div><dt>Subtotal de la web</dt><dd>{gs(p.presupuesto.subtotal)}{!p.presupuesto.completo && ' + lo que falta cotizar'}</dd></div></dl>
+          <form className="fila" onSubmit={(ev) => { ev.preventDefault(); cambiarPedido(p.id, { envio: soloNumero(envio), acordado: soloNumero(acordado) }) }}>
+            <label className="campo"><span>Pizarra y extras (Gs.)</span><input name="acordado" inputMode="numeric" value={acordado} onChange={(ev) => setAcordado(ev.target.value)} /></label>
+            <label className="campo"><span>Envío y retiro (Gs.)</span><input name="envio" inputMode="numeric" value={envio} onChange={(ev) => setEnvio(ev.target.value)} /></label>
+            <button className="boton claro">Guardar presupuesto</button>
           </form>
-          {p.precioFinal !== null && <p className="ayuda">Guardado: {gs(p.precioFinal)}</p>}
+          <p className="ayuda">Esta pizarra se lleva en {config.transporte[p.pizarraId]}.</p>
+          {total !== null && <p className="total-final">Total: {gs(total)} <a href={enlaceWhatsApp(p.telefono, mensajePresupuesto(p))} target="_blank" rel="noreferrer">Enviar presupuesto por WhatsApp</a></p>}
           <h3>Diseños de Canva</h3>
-          <p>{p.versiones.length === 0 ? 'Todavía no cargaste la primera presentación.' : hechas >= INCLUIDAS ? 'Ya usó las 3 modificaciones incluidas. Si pide otra, acordá el costo antes.' : `Usó ${hechas} de ${INCLUIDAS} modificaciones.`}</p>
+          <p>{p.versiones.length === 0 ? 'Todavía no cargaste la primera presentación.' : hechas >= INCLUIDAS ? 'Ya usó las modificaciones incluidas. Si pide otra, acordá el costo antes.' : `Usó ${hechas} de ${INCLUIDAS} modificaciones.`}</p>
           <ol className="versiones">{p.versiones.map((v, i) => <li key={i}><a href={v.url} target="_blank" rel="noreferrer">{nombreVersion(i)}</a><span>{new Date(v.fecha).toLocaleDateString('es-PY')}</span><a href={enviarVersion(v, i)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a></li>)}</ol>
           {['nuevo', 'confirmado'].includes(p.estado) && <form className="fila" onSubmit={agregar}>
             <label className="campo ancho"><span>Enlace de {nombreVersion(p.versiones.length).toLowerCase()}</span><input value={enlace} onChange={(ev) => setEnlace(ev.target.value)} placeholder="https://www.canva.com/…" /></label>
@@ -79,11 +83,10 @@ function Precios({ config }) {
       <div className="tabla"><table><thead><tr><th>Pizarra</th><th>Alquiler (Gs.)</th><th>Se lleva en</th></tr></thead><tbody>{PIZARRAS.map((p) => <tr key={p.id}><td>{p.grupo}, {medida(p)}</td>
         <td>{num(c.precios[p.id], (v) => cambiar({ ...c, precios: { ...c.precios, [p.id]: v } }), `Alquiler de ${p.grupo} ${medida(p)}`)}</td>
         <td><select aria-label={`Transporte de ${p.grupo} ${medida(p)}`} value={c.transporte[p.id]} onChange={(e) => cambiar({ ...c, transporte: { ...c.transporte, [p.id]: e.target.value } })}><option value="auto">Auto</option><option value="camioncito">Camioncito</option></select></td></tr>)}</tbody></table></div>
-      <h3>Tarifa de envío por zona</h3>
-      <div className="tabla"><table><thead><tr><th>Zona</th><th>En auto (Gs.)</th><th>En camioncito (Gs.)</th></tr></thead><tbody>{Object.entries(c.zonas).map(([id, z]) => <tr key={id}><td>{z.nombre}</td>
-        {['auto', 'camioncito'].map((t) => <td key={t}>{num(z[t], (v) => cambiar({ ...c, zonas: { ...c.zonas, [id]: { ...z, [t]: v } } }), `${z.nombre} en ${t}`)}</td>)}</tr>)}</tbody></table></div>
-      <h3>Qué ciudad va en cada zona</h3>
-      <div className="ciudades">{Object.entries(c.ciudadZona).map(([ciudad, z]) => <label key={ciudad} className="campo"><span>{ciudad}</span><select value={z} onChange={(e) => cambiar({ ...c, ciudadZona: { ...c.ciudadZona, [ciudad]: e.target.value } })}>{Object.entries(c.zonas).map(([id, x]) => <option key={id} value={id}>{x.nombre}</option>)}<option value="">A cotizar</option></select></label>)}</div>
+      <h3>Extras</h3>
+      <div className="tabla"><table><thead><tr><th>Extra</th><th>Precio (Gs.)</th><th>Mostrar en la web</th></tr></thead><tbody>{Object.entries(EXTRAS).map(([id, x]) => { const poner = (n) => cambiar({ ...c, extras: { ...c.extras, [id]: { ...c.extras[id], ...n } } }); return (
+        <tr key={id}><td>{x.nombre}</td><td>{num(c.extras[id].precio, (precio) => poner({ precio }), `Precio de ${x.nombre}`)}</td><td><input type="checkbox" className="casilla" aria-label={`Mostrar ${x.nombre}`} checked={c.extras[id].activo} onChange={(e) => poner({ activo: e.target.checked })} /></td></tr>) })}</tbody></table></div>
+      <label className="campo separado"><span>Flores de esta temporada, para mostrar en los cestos</span><input value={c.flores} maxLength="60" placeholder="Se muestra en la web cuando lo completes" onChange={(e) => cambiar({ ...c, flores: e.target.value })} /></label>
       <div className="acciones"><button className="boton">Guardar cambios</button><button type="button" className="enlace" onClick={() => { if (window.confirm('¿Borrar todos los pedidos de prueba y volver a los valores de ejemplo?')) { borrarTodo(); window.location.reload() } }}>Reiniciar la demo</button></div>
       <p role="status">{aviso}</p>
     </form>
@@ -101,9 +104,9 @@ export default function Panel() {
     <div className="panel">
       <header className="panel-cabecera"><img src="./logo-palabra.png" alt="Ñande" /><nav>
         <button aria-current={vista === 'pedidos' ? 'page' : undefined} onClick={() => { setVista('pedidos'); setAbierto(null) }}>Pedidos</button>
-        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios y envíos</button></nav></header>
+        <button aria-current={vista === 'precios' ? 'page' : undefined} onClick={() => setVista('precios')}>Precios</button></nav></header>
       <main>
-        {vista === 'precios' ? <><h1>Precios y envíos</h1><Precios config={config} /></> : p ? <Detalle key={p.id} p={p} todos={pedidos} volver={() => setAbierto(null)} /> : <>
+        {vista === 'precios' ? <><h1>Precios</h1><Precios config={config} /></> : p ? <Detalle key={p.id} p={p} todos={pedidos} config={config} volver={() => setAbierto(null)} /> : <>
           <h1>Pedidos</h1>
           <form className="buscador" onSubmit={buscar}>
             <label className="campo ancho"><span>Buscar por ticket, nombre o celular</span><input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="ND-7K4Q2M" autoFocus /></label>
@@ -112,7 +115,7 @@ export default function Panel() {
           </form>
           {lista.length === 0 ? <p className="vacio">{pedidos.length ? 'Ningún pedido coincide. Revisá el número o cambiá el estado.' : <>Todavía no hay pedidos. <a href="#inicio">Hacé uno de prueba en la web</a> y aparece acá.</>}</p>
             : <div className="tabla"><table className="lista"><thead><tr><th>Ticket</th><th>Cliente</th><th>Evento</th><th>Pizarra</th><th>Total</th><th>Estado</th></tr></thead><tbody>{lista.map((x) => { const pz = pizarraPorId(x.pizarraId); return (
-              <tr key={x.id} onClick={() => setAbierto(x.id)}><td><button className="enlace">{x.id}</button></td><td>{x.nombre}</td><td>{fechaLarga(x.fecha)}{x.fechaEstimada && ' (estimada)'}</td><td>{pz.grupo}, {medida(pz)}</td><td>{gs(x.precioFinal ?? x.precio.total)}</td><td><span className={`estado ${x.estado}`}>{ESTADOS[x.estado].nombre}</span></td></tr>) })}</tbody></table></div>}
+              <tr key={x.id} onClick={() => setAbierto(x.id)}><td><button className="enlace">{x.id}</button></td><td>{x.nombre}</td><td>{fechaLarga(x.fecha)}{x.fechaEstimada && ' (estimada)'}</td><td>{pz.grupo}, {medida(pz)}</td><td>{totalFinal(x) === null ? `${gs(x.presupuesto.subtotal)} + envío` : gs(totalFinal(x))}</td><td><span className={`estado ${x.estado}`}>{ESTADOS[x.estado].nombre}</span></td></tr>) })}</tbody></table></div>}
         </>}
       </main>
     </div>

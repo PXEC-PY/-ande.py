@@ -1,6 +1,7 @@
 node_modules/
 dist/
 subir/
+_to_delete/
 .env
 .env.*
 *.log

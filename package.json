@@ -1,6 +1,6 @@
 {
   "name": "nande-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,7 @@
   },
   "dependencies": {
     "@fontsource/amatic-sc": "^6.0.1",
-    "@fontsource/bebas-neue": "^6.0.0",
     "@fontsource/caveat-brush": "^6.0.0",
-    "@fontsource/great-vibes": "^6.0.2",
     "@fontsource/instrument-sans": "^6.0.0",
     "@fontsource/italiana": "^6.0.0",
     "@fontsource/kaushan-script": "^6.0.0",

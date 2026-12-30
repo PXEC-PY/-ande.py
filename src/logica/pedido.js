@@ -1,7 +1,7 @@
-import { COLORES, DECORACIONES, LETRAS, OCASIONES, medida, pizarraPorId } from '../datos/catalogo.js'
-import { gs } from './precio.js'
+import { ACCESOS, OCASIONES, medida, pizarraPorId } from '../datos/catalogo.js'
+import { gs, totalFinal } from './precio.js'
 
-export const INCLUIDAS = 3 // modificaciones incluidas después de la primera presentación
+export const INCLUIDAS = 2 // modificaciones incluidas después de la primera presentación
 
 export const ESTADOS = {
   nuevo: { nombre: 'Nuevo', accion: 'Confirmar pedido', sigue: 'confirmado' },
@@ -44,23 +44,32 @@ export function telefonoPy(t) {
 export function resumen(p) {
   const pz = pizarraPorId(p.pizarraId)
   return [
-    ['Fecha', `${fechaLarga(p.fecha)}${p.fechaEstimada ? ' (estimada)' : ''}`],
+    ['Fecha', `${fechaLarga(p.fecha)}${p.fechaEstimada ? ' (estimada)' : ''}${p.hora ? `, lista a las ${p.hora}` : ''}`],
     ['Ocasión', OCASIONES[p.ocasion].nombre],
     ['Pizarra', `${pz.grupo}, ${medida(pz)}`],
-    ['Texto', [p.arriba, p.principal, p.abajo].filter(Boolean).join(' / ')],
-    ['Estilo', `Letra ${LETRAS[p.letra].nombre.toLowerCase()} en ${COLORES[p.colorLetra].nombre.toLowerCase()}`],
-    ['Decoración', p.decoracion === 'ninguna' ? DECORACIONES.ninguna : `${DECORACIONES[p.decoracion]} en ${COLORES[p.colorDeco].nombre.toLowerCase()}`],
-    ['Logo', p.logo ? (p.colorLogo === 'original' ? 'Sí, colores originales' : `Sí, en ${COLORES[p.colorLogo].nombre.toLowerCase()}`) : 'No lleva'],
+    ['Texto', p.texto.split('\n').map((l) => l.trim()).filter(Boolean).join(' / ')],
+    ['Ejemplos', p.ejemplos.length ? `${p.ejemplos.length} ${p.ejemplos.length === 1 ? 'foto' : 'fotos'}` : 'Sin fotos'],
     ['Entrega', [p.direccion, p.ciudad].filter(Boolean).join(', ')],
+    ['Acceso', ACCESOS[p.acceso]],
   ]
 }
+const lineasTexto = (p) => p.presupuesto.lineas.map((l) => `- ${l.nombre}: ${gs(l.precio)}`)
 
+/** Lo que manda el cliente al crear el ticket. */
 export function mensajeWhatsApp(p) {
   const l = [`Hola Ñande, soy ${p.nombre}. Mi ticket es *${p.id}*`, '']
   for (const [k, v] of resumen(p)) l.push(`*${k}:* ${v}`)
   if (p.notas) l.push(`*Notas:* ${p.notas}`)
-  l.push('', `Alquiler: ${gs(p.precio.alquiler)}`, `Envío: ${gs(p.precio.envio)}`)
-  l.push(p.precio.total === null ? '*Total: a cotizar*' : `*Total estimado: ${gs(p.precio.total)}*`)
+  l.push('', '*Presupuesto*', ...lineasTexto(p), `*Subtotal: ${gs(p.presupuesto.subtotal)}*${p.presupuesto.completo ? '' : ' + lo que falta cotizar'}`, 'Envío y retiro: a cotizar')
   return l.join('\n')
+}
+/** Lo que manda Ñande cuando ya cotizó el envío y el retiro. */
+export function mensajePresupuesto(p) {
+  return [
+    `Hola ${p.nombre}, este es el presupuesto de tu ticket *${p.id}*:`, '', ...lineasTexto(p),
+    ...(p.acordado !== p.presupuesto.subtotal || !p.presupuesto.completo ? [`Pizarra y extras, acordado: ${gs(p.acordado)}`] : []),
+    `- Envío y retiro: ${gs(p.envio)}`, `*Total: ${gs(totalFinal(p))}*`, '',
+    `Incluye el alquiler, el diseño a mano y una vista previa digital con hasta ${INCLUIDAS} modificaciones. ¿Lo confirmamos?`,
+  ].join('\n')
 }
 export const enlaceWhatsApp = (numero, texto) => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`

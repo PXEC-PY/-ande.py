@@ -1,4 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { INCLUIDAS } from '../logica/pedido.js'
+import { quieto, useVisible } from '../logica/visible.js'
+import Escena from './Escena.jsx'
+import Modelos from './Modelos.jsx'
 import Pedido from './Pedido.jsx'
 import Ticket from './Ticket.jsx'
 
@@ -13,36 +17,58 @@ const FOTOS = [
   ['vamos-paraguay', 'Vamos Paraguay', 'Pizarra con pelota y bandera paraguaya, junto a globos'],
 ]
 
+/** Portada: el rincón se arma solo y al final se prenden las luces. Después las maneja quien mira. */
+function Portada() {
+  const [paso, setPaso] = useState(() => (quieto() ? 4 : 0))
+  const [luces, setLuces] = useState(false)
+  useEffect(() => {
+    if (quieto()) return
+    const t = [1900, 2400, 2900].map((ms, i) => setTimeout(() => setPaso(i + 1), ms))
+    t.push(setTimeout(() => setLuces(true), 4100))
+    return () => t.forEach(clearTimeout)
+  }, [])
+  return (
+    <header className="portada" id="inicio" data-noche={luces}>
+      <nav><a href="#inicio" className="marca"><img src="./logo-palabra.png" alt="Ñande" /></a><a href="#modelos">Precios</a><a href="#trabajos">Trabajos</a></nav>
+      <div className="portada-escena"><Escena pizarraId="madera-150" texto={'Bienvenidos\na la\nfiesta'} escribir extras={{ alfombra: paso > 0, cestos: paso > 1, globos: paso > 2, luces }} globos={['dorado', 'blanco']} /></div>
+      <div className="portada-texto">
+        <h1>Arte y calidez para tus eventos</h1>
+        <p>Pizarras pintadas a mano para alquilar. Elegí la tuya, sumale luces, flores o globos y pedí tu presupuesto.</p>
+        <div className="acciones"><a className="boton grande" href="#modelos">Ver modelos y precios</a>
+          <button className="llave" role="switch" aria-checked={luces} onClick={() => setLuces(!luces)}><i aria-hidden="true" />{luces ? 'Apagar las luces' : 'Prender las luces'}</button></div>
+      </div>
+    </header>
+  )
+}
+
+function Como() {
+  const [ref, visto] = useVisible()
+  return (
+    <section className={visto ? 'como visto' : 'como'} id="pasos" ref={ref}><div className="como-pizarra"><h2>Cómo funciona</h2>
+      <ol>
+        <li><b>Armás tu pizarra</b>Elegís modelo, texto y lo que quieras sumarle.</li>
+        <li><b>Mandás el ticket</b>Llega por WhatsApp y Ñande cotiza el envío y el retiro.</li>
+        <li><b>Ves el diseño</b>Una vista previa digital, con hasta {INCLUIDAS} modificaciones.</li>
+        <li><b>Disfrutás tu evento</b>La llevamos lista y después la retiramos.</li>
+      </ol></div>
+    </section>
+  )
+}
+
 export default function Inicio() {
   const [pedido, setPedido] = useState(null)
+  const [pizarraId, setPizarraId] = useState('madera-150')
   const [foto, setFoto] = useState(0)
   const visor = useRef(null)
   const mover = (n) => setFoto((i) => (i + n + FOTOS.length) % FOTOS.length)
+  const irAlPedido = () => requestAnimationFrame(() => document.getElementById('pedido')?.scrollIntoView())
   return (
     <>
-      <header className="cabecera" id="inicio">
-        <nav><a href="#inicio" className="marca"><img src="./logo-palabra.png" alt="Ñande" /></a><a href="#trabajos">Trabajos</a><a href="#pasos">Cómo funciona</a></nav>
-        <div className="portada">
-          <div className="portada-texto">
-            <h1>Arte y calidez para tus eventos</h1>
-            <p>Alquilá una pizarra pintada a mano para tu cumpleaños, boda, show o fiesta.</p>
-            <a className="boton grande" href="#pedido">Armar mi pizarra</a>
-          </div>
-          <img className="portada-foto" src="./fotos/buen-viaje-espana.jpg" alt={FOTOS[0][2]} />
-          <img className="portada-foto baja" src="./fotos/mis-ultimos-20s.jpg" alt={FOTOS[4][2]} />
-        </div>
-      </header>
+      <Portada />
       <main>
-        {pedido ? <Ticket pedido={pedido} onOtro={() => { setPedido(null); requestAnimationFrame(() => document.getElementById('pedido')?.scrollIntoView()) }} /> : <Pedido onListo={setPedido} />}
-
-        <section className="como" id="pasos"><h2>Cómo funciona</h2>
-          <ol>
-            <li><b>Armás tu pizarra</b>Elegís fecha, tamaño, texto, estilo y lugar de entrega.</li>
-            <li><b>Recibís un ticket</b>Lo mandás por WhatsApp y Ñande confirma precio y fecha.</li>
-            <li><b>Ves el diseño</b>Te presentamos la primera versión y podés pedir hasta 3 modificaciones.</li>
-            <li><b>Llega a tu evento</b>La entregamos y, cuando termina, la retiramos.</li>
-          </ol>
-        </section>
+        <Modelos elegida={pizarraId} onElegir={(id) => { setPizarraId(id); setPedido(null); irAlPedido() }} />
+        {pedido ? <Ticket pedido={pedido} onOtro={() => { setPedido(null); irAlPedido() }} /> : <Pedido pizarraId={pizarraId} onPizarra={setPizarraId} onListo={setPedido} />}
+        <Como />
 
         <section className="trabajos" id="trabajos"><h2>Pizarras que ya hicimos</h2>
           <div className="fotos">{FOTOS.map(([a, t, alt], i) => <button key={a} onClick={() => { setFoto(i); visor.current.showModal() }} aria-label={`Ampliar: ${t}`}><img src={`./fotos/${a}.jpg`} alt={alt} loading="lazy" /><span>{t}</span></button>)}</div>

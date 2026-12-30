@@ -13,8 +13,8 @@ export default function App() {
   return (
     <>
       <div className="demo">
-        Demostración: precios, tarifas y zonas son de ejemplo.{' '}
-        {panel ? <a href="#inicio">Ver la web del cliente</a> : <a href="#/panel">Ver el panel del dueño</a>}
+        Demostración: los precios y colores son de ejemplo.{' '}
+        {panel ? <a href="#inicio">Ver la web</a> : <a href="#/panel">Ver el panel de Ñande</a>}
       </div>
       {panel ? <Panel /> : <Inicio />}
     </>
